@@ -24,6 +24,7 @@ import { Transactions } from './resources/transactions';
 import { Receivables } from './resources/receivables';
 import { Simulate } from './resources/simulate';
 import { Disputes } from './resources/disputes';
+import { Refunds } from './resources/refunds';
 import { Bills } from './resources/bills';
 import { BillPayments } from './resources/bill-payments';
 import { SubAccounts } from './resources/sub-accounts';
@@ -56,6 +57,7 @@ export class Upag {
   public readonly receivables: Receivables;
   public readonly simulate: Simulate;
   public readonly disputes: Disputes;
+  public readonly refunds: Refunds;
   public readonly bills: Bills;
   public readonly billPayments: BillPayments;
   public readonly subAccounts: SubAccounts;
@@ -98,6 +100,7 @@ export class Upag {
     this.receivables = new Receivables(this.http);
     this.simulate = new Simulate(this.http);
     this.disputes = new Disputes(this.http);
+    this.refunds = new Refunds(this.http);
     this.bills = new Bills(this.http);
     this.billPayments = new BillPayments(this.http);
     this.subAccounts = new SubAccounts(this.http);

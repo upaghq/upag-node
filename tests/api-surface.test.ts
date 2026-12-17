@@ -239,3 +239,40 @@ describe('transfers', () => {
     expect(last().headers['Idempotency-Key']).toBeUndefined();
   });
 });
+
+describe('refunds', () => {
+  it('refunds a charge with the Idempotency-Key header', async () => {
+    reply.data = { id: 'r1', status: 'pending', amount: 3000 };
+    const refund = await upag().charges.refunds.create(
+      'ch1',
+      { amount: 3000, customerMessage: 'Devolução parcial' },
+      { idempotencyKey: 'refund-ch1-1' }
+    );
+    expect(last()).toMatchObject({
+      method: 'post',
+      path: '/charges/ch1/refunds',
+      data: { amount: 3000, customerMessage: 'Devolução parcial' },
+    });
+    expect(last().headers['Idempotency-Key']).toBe('refund-ch1-1');
+    expect(refund.status).toBe('pending');
+  });
+
+  it('sends no Idempotency-Key header without one', async () => {
+    await upag().charges.refunds.create('ch1', { amount: 100 });
+    expect(last().headers['Idempotency-Key']).toBeUndefined();
+  });
+
+  it('lists and retrieves refunds by charge and across the account', async () => {
+    const client = upag();
+    await client.charges.refunds.list('ch1', { page: 2 });
+    await client.charges.refunds.retrieve('ch1', 'r1');
+    await client.refunds.list({ limit: 50 });
+    await client.refunds.retrieve('r1');
+    expect(sent.map((s) => [s.method, s.path])).toEqual([
+      ['get', '/charges/ch1/refunds?page=2'],
+      ['get', '/charges/ch1/refunds/r1'],
+      ['get', '/refunds?limit=50'],
+      ['get', '/refunds/r1'],
+    ]);
+  });
+});

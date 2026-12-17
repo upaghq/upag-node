@@ -1,6 +1,7 @@
 import { BaseResource } from './base-resource';
 import { HttpClient } from '../utils/http-client';
 import { idempotencyHeaders } from '../utils/idempotency';
+import { ChargeRefunds } from './refunds';
 import {
   Charge,
   ListResponse,
@@ -10,8 +11,11 @@ import {
 } from '../types';
 
 export class Charges extends BaseResource {
+  public readonly refunds: ChargeRefunds;
+
   constructor(http: HttpClient) {
     super(http, '/charges');
+    this.refunds = new ChargeRefunds(http);
   }
 
   /**

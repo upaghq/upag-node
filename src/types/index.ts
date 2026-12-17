@@ -2232,6 +2232,40 @@ export interface ListBillPaymentsParams extends ListParams {
   endDate?: string;
 }
 
+// Refunds
+
+/**
+ * `pending`: reserved against the charge. `processing`: accepted by the provider.
+ * `completed`: the money went back to the payer. `failed`: rejected; the reserved amount is released.
+ */
+export type RefundStatus = 'pending' | 'processing' | 'completed' | 'failed';
+
+export interface Refund {
+  id: string;
+  chargeId: string | null;
+  status: RefundStatus;
+  /** Cents. */
+  amount: number;
+  customerMessage: string | null;
+  /** Pix only. */
+  transferId: string | null;
+  /** Pix only, once the provider accepts the refund. */
+  endToEndId: string | null;
+  receiptUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateRefundParams {
+  /**
+   * Cents, greater than zero. Pix takes several partial refunds up to the charge amount, debited
+   * from the available balance. A card takes one refund, partial only 24 hours after payment.
+   */
+  amount: number;
+  /** Message forwarded to the payer, 1 to 140 characters. */
+  customerMessage?: string;
+}
+
 export interface UpagError {
   message: string;
   code: string;

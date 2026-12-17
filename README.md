@@ -320,6 +320,19 @@ app.post('/webhooks', express.raw({ type: '*/*' }), (req, res) => {
 });
 ```
 
+### Refunds
+
+```typescript
+// Pix: several partial refunds up to the charge amount. Card: one refund, partial only after 24 hours.
+const refund = await upag.charges.refunds.create(
+  charge.id,
+  { amount: 3000, customerMessage: 'Devolução parcial' },
+  { idempotencyKey: `refund-${charge.id}-1` }
+);
+await upag.charges.refunds.list(charge.id);
+await upag.refunds.retrieve(refund.id); // pending → processing → completed | failed
+```
+
 ### Balance, statement and disputes
 
 ```typescript
