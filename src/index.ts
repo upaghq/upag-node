@@ -34,6 +34,7 @@ export { Transactions } from './resources/transactions';
 export { Receivables } from './resources/receivables';
 export { Simulate } from './resources/simulate';
 export { Disputes } from './resources/disputes';
+export { Refunds, ChargeRefunds } from './resources/refunds';
 export { Bills } from './resources/bills';
 export { BillPayments } from './resources/bill-payments';
 export { SubAccounts } from './resources/sub-accounts';

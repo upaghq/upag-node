@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `upag.transfers.create(params, { idempotencyKey })` sends the `Idempotency-Key` header.
 
 ### Added
+- Refunds. `upag.charges.refunds` (`create`, `list`, `retrieve`) over `/charges/:chargeId/refunds` and `upag.refunds` (`list`, `retrieve`) over `/refunds`. `charges.refunds.create(chargeId, { amount, customerMessage }, { idempotencyKey })`: a retry with the same key returns the original refund, and the same key with another body is a `422 REFUND_IDEMPOTENCY_KEY_REUSED`. Pix takes several partial refunds up to the charge amount, debited from the available balance; a card takes one refund, partial only 24 hours after payment. A refund goes `pending` → `processing` → `completed` or `failed`, with the `refund.*` webhook events.
 - `upag.balance.retrieve()` over `GET /balance`: `available`, `blocked` and `upcoming`, in cents.
 - `upag.transactions` (`list`, `retrieve`) over `/transactions`, the account statement. `list` filters by `startDate`, `endDate`, `type`, `category` and `sourceType`, which takes one type or an array.
 - `upag.receivables.schedule({ startDate, endDate })` over `GET /receivables/schedule`: card receivables per settlement day.
