@@ -294,6 +294,10 @@ export interface Charge {
   type: ChargeType;
   status: ChargeStatus;
   amount: number;
+  /** Cents returned to the payer by completed refunds. */
+  refundedAmount: number;
+  /** `true` once a refund completed (`refundedAmount > 0`), full or partial. */
+  refunded: boolean;
   /** Why the charge failed, `null` when it did not. */
   failureCode: ChargeFailureCode | null;
   description: string | null;
@@ -401,6 +405,12 @@ export interface UpdatePriceParams {
 export type ListPricesParams = ListParams;
 
 export type InvoiceStatus = 'draft' | 'open' | 'paid' | 'void' | 'uncollectible';
+export type InvoiceBillingReason =
+  | 'subscription_create'
+  | 'subscription_cycle'
+  | 'subscription_update'
+  | 'checkout'
+  | 'manual';
 
 export interface PayPixParams {
   method: 'pix';
@@ -448,6 +458,14 @@ export interface InvoiceDiscount {
   amount: number;
 }
 
+/** Customer balance applied to the invoice when it opened. */
+export interface InvoiceAdjustment {
+  id: string;
+  /** Cents; negative when a credit lowered the amount due. */
+  amount: number;
+  customerBalanceTransaction: string;
+}
+
 export interface InvoicePayment {
   charge: string;
   type: ChargeType;
@@ -463,6 +481,7 @@ export interface Invoice {
   paymentMethod: string | null;
   subscription: string | null;
   status: InvoiceStatus;
+  billingReason: InvoiceBillingReason;
   currency: Currency;
   description: string | null;
   amountDue: number;
@@ -470,8 +489,11 @@ export interface Invoice {
   attemptCount: number;
   dueDate: string | null;
   paidAt: string | null;
+  /** The invoice's public page, where the payer pays it. `null` while it is a draft. */
+  hostedUrl: string | null;
   items: InvoiceItem[];
   discounts: InvoiceDiscount[];
+  adjustments: InvoiceAdjustment[];
   payments: InvoicePayment[];
   createdAt: string;
   updatedAt: string;
@@ -574,6 +596,10 @@ export interface Subscription {
   interval: RecurringInterval;
   intervalCount: number;
   cancelAtPeriodEnd: boolean;
+  /** Billing periods the subscription lasts; `null` renews until canceled. */
+  maxCycles: number | null;
+  /** Periods started so far, the current one included; `0` before the first. */
+  currentCycle: number;
   startDate: string | null;
   endDate: string | null;
   trialStartDate: string | null;
@@ -585,8 +611,34 @@ export interface Subscription {
   canceledAt: string | null;
   cancellationReason: CancellationReason | null;
   items: SubscriptionItem[];
+  /** The coupon applied to the next invoices, `null` when there is none. */
+  discount: SubscriptionDiscount | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SubscriptionDiscount {
+  id: string;
+  subscription: string;
+  coupon: string;
+  /** The last `currentCycle` the coupon discounts; `null` discounts every cycle. */
+  lastCycle: number | null;
+  startedAt: string;
+}
+
+export interface ApplySubscriptionDiscountParams {
+  /** The coupon's code or id. */
+  coupon: string;
+}
+
+export type ProrationItemParams =
+  | { item: string; price?: string; quantity?: number }
+  | { item: string; deleted: true }
+  | { price: string; quantity?: number };
+
+export interface ProrationParams {
+  /** At least one change; each subscription item may appear once. */
+  items: ProrationItemParams[];
 }
 
 export interface CreateSubscriptionParams {
@@ -596,6 +648,8 @@ export interface CreateSubscriptionParams {
   /** Required when `paymentMethod` is `card`. */
   card?: string;
   trialEnd?: string;
+  /** Billing periods the subscription lasts. Omit or `null` to renew until canceled. */
+  maxCycles?: number | null;
   items: { price: string; quantity?: number }[];
 }
 
@@ -603,6 +657,8 @@ export interface UpdateSubscriptionParams {
   paymentMethod?: SubscriptionPaymentMethod;
   card?: string;
   cancelAtPeriodEnd?: boolean;
+  /** `null` removes the limit. */
+  maxCycles?: number | null;
 }
 
 export interface CancelSubscriptionParams {
@@ -1335,7 +1391,9 @@ export type TransferStatus =
   | 'completed'
   | 'canceled'
   | 'failed';
-export type TransferType = 'key' | 'hash' | 'beneficiary';
+/** Only `key` and `hash` can be created with an API key. */
+export type TransferType = 'key' | 'hash' | 'beneficiary' | 'bank_transfer' | 'card_settlement';
+export type TransferMethod = 'pix' | 'ted';
 export type TransferDirection = 'in' | 'out';
 export type PixKeyType = 'email' | 'phone' | 'cpf' | 'cnpj' | 'random';
 export type ReceiptFormat = 'pdf' | 'image';
@@ -1391,9 +1449,13 @@ export interface TransferLookup {
 
 export interface TransferParty {
   name: string;
-  /** Digits only on `from` and in webhook payloads. On `to` in API responses it is formatted (`123.456.789-09`). */
-  taxNumber: string;
-  bankName: string;
+  /**
+   * Digits only on `from` and in webhook payloads. On `to` in API responses it is formatted
+   * (`123.456.789-09`). `null` when the bank does not send it; absent on a card settlement's `from`.
+   */
+  taxNumber?: string | null;
+  /** Absent on a card settlement's `from`: the acquirer sends only its name. */
+  bankName?: string;
 }
 
 export type TransactionSourceType =
@@ -1404,7 +1466,9 @@ export type TransactionSourceType =
   | 'refund'
   | 'refund_reversal'
   | 'dispute'
-  | 'dispute_release';
+  | 'dispute_release'
+  | 'bill_payment'
+  | 'bill_payment_reversal';
 
 export interface TransferTransaction {
   id: string;
@@ -1421,13 +1485,17 @@ export interface Transfer {
   id: string;
   status: TransferStatus;
   direction: TransferDirection;
+  method: TransferMethod;
   type: TransferType;
   amount: number;
-  pixKey: string | null;
-  pixKeyType: PixKeyType | null;
+  /** Absent on a TED (`method: 'ted'`). */
+  pixKey?: string | null;
+  /** Absent on a TED (`method: 'ted'`). */
+  pixKeyType?: PixKeyType | null;
   from: TransferParty;
   to: TransferParty;
-  endToEndId: string | null;
+  /** Absent on a TED (`method: 'ted'`). */
+  endToEndId?: string | null;
   providerTransactionId: string | null;
   url: string | null;
   createdAt: string;
@@ -1849,6 +1917,319 @@ export interface VerifyAppScriptResult {
   expectedSrc: string;
   found: Array<{ id: string; src: string }>;
   reachability: { ok: boolean; status: number | null; reason: string | null };
+}
+
+// ---------------------------------------------------------------------------
+// Customer balance
+// ---------------------------------------------------------------------------
+
+export interface CustomerBalanceResource {
+  customer: string;
+  /** Cents. Negative: credit the customer has; positive: a debit added to the next invoice. */
+  balance: number;
+}
+
+export type CustomerBalanceTransactionType =
+  | 'adjustment'
+  | 'applied_to_invoice'
+  | 'unapplied_from_invoice';
+
+export interface CustomerBalanceTransaction {
+  id: string;
+  type: CustomerBalanceTransactionType;
+  /** Cents the balance moved by. Negative credits the customer. */
+  amount: number;
+  /** The customer's balance right after this transaction, in cents. */
+  endingBalance: number;
+  /** Set on `applied_to_invoice` and `unapplied_from_invoice`. */
+  invoice: string | null;
+  customer: string;
+  description: string | null;
+  createdAt: string;
+}
+
+export interface CreateCustomerBalanceTransactionParams {
+  /** Cents, non-zero. Negative credits the customer; positive records a debit. */
+  amount: number;
+  /** 1 to 350 characters. */
+  description?: string;
+}
+
+export type ListCustomerBalanceTransactionsParams = ListParams;
+
+// ---------------------------------------------------------------------------
+// Account balance, statement and receivables
+// ---------------------------------------------------------------------------
+
+export interface BalanceResource {
+  /** Cents available to transfer, pay bills and refund Pix. */
+  available: number;
+  /** Cents blocked, for example by a dispute. */
+  blocked: number;
+  /** Card receivables released today or later, in cents. An estimate, not part of `available`. */
+  upcoming: number;
+}
+
+export interface AccountTransactionCategory {
+  id: string;
+  name: string;
+  color: string;
+  deletedAt: string | null;
+}
+
+/** An entry of the account statement (`/transactions`). */
+export interface AccountTransaction {
+  id: string;
+  entryType: 'credit' | 'debit';
+  /** Cents, always positive; the direction is `entryType`. */
+  amount: number;
+  description: string | null;
+  endToEndId: string | null;
+  /** When the amount counts toward the balance. */
+  availableAt: string;
+  source: { type: TransactionSourceType; id: string };
+  createdAt: string;
+  category: AccountTransactionCategory | null;
+  /** Set on transfer entries (`transfer`, `ted_in`) when the bank sends the name. */
+  counterparty: { name: string } | null;
+}
+
+export interface ListAccountTransactionsParams {
+  /** @default 1 */
+  page?: number;
+  /** 1 to 50. @default 10 */
+  limit?: number;
+  /** ISO 8601 date or date-time. A bare date is midnight UTC. */
+  startDate?: string;
+  /** ISO 8601 date or date-time, inclusive. */
+  endDate?: string;
+  type?: 'credit' | 'debit';
+  /** One or more source types, sent comma-separated. */
+  sourceType?: TransactionSourceType | TransactionSourceType[];
+  /** Category id. */
+  category?: string;
+}
+
+export interface ReceivableScheduleParams {
+  /** `YYYY-MM-DD` (Brasília), today or later. Defaults to today. */
+  startDate?: string;
+  /** `YYYY-MM-DD`, inclusive. Defaults to 30 days from `startDate`; the period spans at most 90. */
+  endDate?: string;
+}
+
+export interface ReceivableScheduleDay {
+  /** `YYYY-MM-DD`. */
+  date: string;
+  /** Cents released on that day. */
+  amount: number;
+}
+
+export interface ReceivableSchedule {
+  data: ReceivableScheduleDay[];
+  count: number;
+  /** Only when `startDate` or `endDate` is given. */
+  total?: number;
+}
+
+// ---------------------------------------------------------------------------
+// Charge simulation
+// ---------------------------------------------------------------------------
+
+export interface SimulateChargeParams {
+  /** Cents, greater than zero: the list price, without installment interest. */
+  amount: number;
+}
+
+export interface ChargeSimulationAmounts {
+  /** What the payer pays: `amount` plus the interest they bear. */
+  total: number;
+  mdr: number;
+  interest: number;
+  /** What the account receives. */
+  net: number;
+  /** Days until the amount is available (not cents). */
+  settlementDays: number;
+}
+
+export interface ChargeSimulationInstallment extends ChargeSimulationAmounts {
+  number: number;
+  /** The first installment, which absorbs the cents left over by the division. */
+  installmentAmount: number;
+}
+
+export type ChargeSimulationMethod =
+  | ({ type: 'pix' | 'boleto'; configurationSource: 'account' | 'default' } & ChargeSimulationAmounts)
+  | {
+      type: 'card';
+      configurationSource: 'account' | 'default';
+      installments: ChargeSimulationInstallment[];
+    };
+
+export interface ChargeSimulation {
+  amount: number;
+  currency: 'brl';
+  /** One per method the account can charge for this amount, in the order pix, card, boleto. */
+  methods: ChargeSimulationMethod[];
+}
+
+// ---------------------------------------------------------------------------
+// Disputes
+// ---------------------------------------------------------------------------
+
+export type DisputeType = 'med' | 'infraction';
+export type DisputeDirection = 'incoming' | 'outgoing';
+export type DisputeStatus = 'needs_response' | 'response_submitted' | 'under_review' | 'won' | 'lost';
+export type DisputeReason =
+  | 'scam'
+  | 'fraudulent_access'
+  | 'other'
+  | 'coercion'
+  | 'unknown'
+  | 'account_takeover'
+  | 'fraudulent'
+  | 'product_not_received'
+  | 'product_unacceptable'
+  | 'duplicate'
+  | 'subscription_canceled';
+
+export interface Dispute {
+  id: string;
+  type: DisputeType;
+  direction: DisputeDirection;
+  status: DisputeStatus;
+  reason: DisputeReason;
+  description: string;
+  endToEndId: string;
+  /** The disputed charge, when the Pix belongs to one. */
+  charge: string | null;
+  /** The disputed transfer, when the Pix belongs to one. */
+  transfer: string | null;
+  protocolId: string | null;
+  amount: number;
+  counterparty: { name: string | null; taxNumber: string | null };
+  responseDeadline: string | null;
+  evidenceDeadlineAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** Whether evidence can still be sent from the dashboard. Not in webhook payloads. */
+  acceptsEvidence: boolean;
+  /** Whether the account can still withdraw it from the dashboard. Not in webhook payloads. */
+  cancelable: boolean;
+  evidenceSubmittedAt: string | null;
+  lastSyncedAt: string | null;
+}
+
+export interface ListDisputesParams extends ListParams {
+  status?: DisputeStatus;
+  type?: DisputeType;
+  direction?: DisputeDirection;
+  /** Charge id. */
+  charge?: string;
+  /** Transfer id. */
+  transfer?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Bills and bill payments
+// ---------------------------------------------------------------------------
+
+export type BillType = 'boleto' | 'utility';
+export type BillStatus = 'open' | 'canceled';
+export type BillSource = 'api' | 'manual';
+export type BillPaymentStatus =
+  | 'pending'
+  | 'scheduled'
+  | 'awaiting_funds'
+  | 'paid'
+  | 'failed'
+  | 'canceled'
+  | 'reversed';
+
+export interface BillPayment {
+  id: string;
+  bill: string;
+  status: BillPaymentStatus;
+  amount: number;
+  /** `YYYY-MM-DD`. */
+  scheduledFor: string;
+  paidAt: string | null;
+  /** Dashboard receipt (needs a user session). With an API key, use `billPayments.receipt`. */
+  receiptUrl: string | null;
+  /** The bank's raw return code; may be `null` even when `failed`. */
+  failureCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Bill {
+  id: string;
+  type: BillType;
+  status: BillStatus;
+  source: BillSource;
+  /** Normalized 44-digit barcode. */
+  barcode: string | null;
+  amount: number;
+  /** `YYYY-MM-DD`. */
+  dueDate: string | null;
+  beneficiaryName: string | null;
+  beneficiaryTaxNumber: string | null;
+  description: string | null;
+  /** The current payment's id, or the payment with `includes: 'payment'`. */
+  payment: string | BillPayment | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BillLookupParams {
+  /** Barcode or typeable line, with or without dots and spaces. */
+  barcode: string;
+}
+
+export interface BillLookup {
+  type: BillType;
+  barcode: string;
+  /** Today's amount, in cents. */
+  amount: number;
+  dueDate: string | null;
+  beneficiaryName: string | null;
+  beneficiaryTaxNumber: string | null;
+}
+
+export interface CreateBillParams {
+  barcode: string;
+  /** Up to 140 characters. */
+  description?: string;
+}
+
+export interface BillIncludesParams {
+  includes?: 'payment';
+}
+
+export interface ListBillsParams extends ListParams, BillIncludesParams {
+  status?: BillStatus;
+  type?: BillType;
+}
+
+export interface PayBillParams {
+  /** The amount the user confirmed, in cents. A different amount today is a 409 `BILL_AMOUNT_CHANGED`. */
+  expectedAmount: number;
+  /** `YYYY-MM-DD`. Defaults to the first possible day. */
+  paymentDate?: string;
+}
+
+export interface PayBillOptions {
+  /** Required. Sent as the `Idempotency-Key` header (1 to 255 characters). */
+  idempotencyKey: string;
+}
+
+export interface ListBillPaymentsParams extends ListParams {
+  /** Bill id. */
+  bill?: string;
+  status?: BillPaymentStatus;
+  /** ISO 8601 date or date-time. */
+  startDate?: string;
+  /** ISO 8601 date or date-time, inclusive. */
+  endDate?: string;
 }
 
 export interface UpagError {

@@ -19,6 +19,15 @@ import { Files } from './resources/files';
 import { Charges } from './resources/charges';
 import { ThreeDSecure } from './resources/three-d-secure';
 import { Me } from './resources/me';
+import { Balance } from './resources/balance';
+import { Transactions } from './resources/transactions';
+import { Receivables } from './resources/receivables';
+import { Simulate } from './resources/simulate';
+import { Disputes } from './resources/disputes';
+import { Bills } from './resources/bills';
+import { BillPayments } from './resources/bill-payments';
+import { SubAccounts } from './resources/sub-accounts';
+import { Apps } from './resources/apps';
 
 export class Upag {
   private http: HttpClient;
@@ -42,6 +51,15 @@ export class Upag {
   public readonly charges: Charges;
   public readonly threeDSecure: ThreeDSecure;
   public readonly me: Me;
+  public readonly balance: Balance;
+  public readonly transactions: Transactions;
+  public readonly receivables: Receivables;
+  public readonly simulate: Simulate;
+  public readonly disputes: Disputes;
+  public readonly bills: Bills;
+  public readonly billPayments: BillPayments;
+  public readonly subAccounts: SubAccounts;
+  public readonly apps: Apps;
 
   constructor(apiKey: string);
   constructor(config: UpagConfig);
@@ -75,5 +93,14 @@ export class Upag {
     this.charges = new Charges(this.http);
     this.threeDSecure = new ThreeDSecure(this.http);
     this.me = new Me(this.http);
+    this.balance = new Balance(this.http);
+    this.transactions = new Transactions(this.http);
+    this.receivables = new Receivables(this.http);
+    this.simulate = new Simulate(this.http);
+    this.disputes = new Disputes(this.http);
+    this.bills = new Bills(this.http);
+    this.billPayments = new BillPayments(this.http);
+    this.subAccounts = new SubAccounts(this.http);
+    this.apps = new Apps(this.http);
   }
 }

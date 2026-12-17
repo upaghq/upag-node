@@ -10,6 +10,7 @@ import {
   CreateCheckoutThreeDSecureSessionParams,
   CreatedThreeDSecureSession,
   ApplyCouponParams,
+  CheckoutPublicAppsResponse,
   ListResponse,
 } from '../types';
 
@@ -69,5 +70,10 @@ export class CheckoutSessions extends BaseResource {
 
   async removeCoupon(id: string): Promise<CheckoutSession> {
     return this.http.delete<CheckoutSession>(`${this.basePath}/${id}/coupon`);
+  }
+
+  /** The apps (pixels, trackers) an open session loads, with public config only. */
+  async listApps(id: string): Promise<CheckoutPublicAppsResponse> {
+    return this.http.get<CheckoutPublicAppsResponse>(`${this.basePath}/${id}/apps`);
   }
 }

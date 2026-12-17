@@ -12,6 +12,10 @@ import {
   UpdateSubscriptionItemParams,
   DeleteSubscriptionItemParams,
   SubscriptionScheduledChange,
+  SubscriptionDiscount,
+  ApplySubscriptionDiscountParams,
+  Proration,
+  ProrationParams,
 } from '../types';
 
 export class Subscriptions extends BaseResource {
@@ -81,5 +85,33 @@ export class Subscriptions extends BaseResource {
 
   async deleteScheduledChange(subscriptionId: string, changeId: string): Promise<void> {
     await this.http.delete(`${this.basePath}/${subscriptionId}/scheduled-changes/${changeId}`);
+  }
+
+  /** Previews the proration of a change of items. Changes nothing. */
+  async proration(subscriptionId: string, params: ProrationParams): Promise<Proration> {
+    return this.http.post<Proration>(`${this.basePath}/${subscriptionId}/proration`, params);
+  }
+
+  /**
+   * Applies a coupon (code or id) to the next invoices, replacing the current discount.
+   * Needs subscription discounts enabled for the account (`403 feature_flag_disabled` otherwise).
+   */
+  async applyDiscount(
+    subscriptionId: string,
+    params: ApplySubscriptionDiscountParams
+  ): Promise<SubscriptionDiscount> {
+    return this.http.post<SubscriptionDiscount>(`${this.basePath}/${subscriptionId}/discounts`, params);
+  }
+
+  /** The subscription's discount, as a list of at most one. */
+  async listDiscounts(subscriptionId: string): Promise<ListResponse<SubscriptionDiscount>> {
+    return this.http.get<ListResponse<SubscriptionDiscount>>(
+      `${this.basePath}/${subscriptionId}/discounts`
+    );
+  }
+
+  /** Removes the discount from the next invoices. */
+  async deleteDiscount(subscriptionId: string, discountId: string): Promise<void> {
+    await this.http.delete(`${this.basePath}/${subscriptionId}/discounts/${discountId}`);
   }
 }

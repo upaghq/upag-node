@@ -1,11 +1,13 @@
 import { BaseResource } from './base-resource';
 import { HttpClient } from '../utils/http-client';
+import { idempotencyHeaders } from '../utils/idempotency';
 import {
   Transfer,
   CreatedTransfer,
   TransferLookup,
   TransferLookupParams,
   CreateTransferParams,
+  IdempotentRequestOptions,
   ListTransfersParams,
   ReceiptFormat,
   ListResponse,
@@ -20,8 +22,15 @@ export class Transfers extends BaseResource {
     return this.http.post<TransferLookup>(`${this.basePath}/lookup`, params);
   }
 
-  async create(params: CreateTransferParams): Promise<CreatedTransfer> {
-    return this.http.post<CreatedTransfer>(this.basePath, params);
+  /**
+   * Sends a Pix. Pass `idempotencyKey` to retry safely: the same key and body return the
+   * original transfer instead of sending the money again.
+   */
+  async create(
+    params: CreateTransferParams,
+    options: IdempotentRequestOptions = {}
+  ): Promise<CreatedTransfer> {
+    return this.http.post<CreatedTransfer>(this.basePath, params, idempotencyHeaders(options));
   }
 
   async retrieve(id: string): Promise<Transfer> {
