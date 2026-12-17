@@ -291,7 +291,7 @@ const transfer = await upag.transfers.create({
   pixKey: 'email@example.com',
   pixKeyType: 'email',
   amount: 1500,
-});
+}, { idempotencyKey: 'payout-order-123' });
 
 const webhook = await upag.webhooks.create({
   url: 'https://example.com/webhooks',
@@ -318,6 +318,35 @@ app.post('/webhooks', express.raw({ type: '*/*' }), (req, res) => {
   // ... handle the event
   res.sendStatus(200);
 });
+```
+
+### Balance, statement and disputes
+
+```typescript
+await upag.balance.retrieve(); // { available, blocked, upcoming }
+await upag.transactions.list({ startDate: '2026-11-01', sourceType: ['refund', 'dispute'] });
+await upag.receivables.schedule({ startDate: '2026-11-14', endDate: '2026-11-30' });
+await upag.simulate.charge({ amount: 10000 });
+await upag.disputes.list({ charge: 'charge-uuid' });
+```
+
+### Bills
+
+```typescript
+const bill = await upag.bills.create({ barcode: '34191790010104351004791020150008291070026000' });
+await upag.bills.pay(bill.id, { expectedAmount: bill.amount }, { idempotencyKey: `bill-${bill.id}` });
+await upag.billPayments.list({ bill: bill.id });
+```
+
+### Sub-accounts and apps
+
+```typescript
+const sub = await upag.subAccounts.create({ /* ... */ });
+await upag.subAccounts.rollApiKey(sub.id);
+
+const app = await upag.apps.create({ /* ... */ });
+await upag.apps.install(app.id);
+await upag.apps.logs.list(app.id);
 ```
 
 ## TypeScript Support

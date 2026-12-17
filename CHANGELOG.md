@@ -13,7 +13,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking**: charging a card (`charges.create`, invoice pay, subscriptions) with a card bound to another customer is a `409 card_already_attached`, and a deleted card is a `404`. A card with no customer is still accepted and is attached to the payer once the charge is paid.
 - **Breaking**: cards are scoped to their customer. `upag.cards` keeps only `create`; `cards.list`, `cards.retrieve` and `cards.remove` are gone, along with the `customer` filter of `ListCardsParams`.
 
+- **Breaking (types)**: `Transfer.pixKey`, `Transfer.pixKeyType` and `Transfer.endToEndId` are optional (absent on a TED), and `TransferParty.taxNumber` (`string | null`) and `TransferParty.bankName` are optional (a card settlement's `from` carries only the acquirer's name).
+- `upag.transfers.create(params, { idempotencyKey })` sends the `Idempotency-Key` header.
+
 ### Added
+- `upag.balance.retrieve()` over `GET /balance`: `available`, `blocked` and `upcoming`, in cents.
+- `upag.transactions` (`list`, `retrieve`) over `/transactions`, the account statement. `list` filters by `startDate`, `endDate`, `type`, `category` and `sourceType`, which takes one type or an array.
+- `upag.receivables.schedule({ startDate, endDate })` over `GET /receivables/schedule`: card receivables per settlement day.
+- `upag.simulate.charge(params)` over `POST /simulate/charge`: the fees and net amount per method and installment, before charging.
+- `upag.disputes` (`list`, `retrieve`) over `/disputes`: MED requests and card chargebacks, filterable by `charge`, `type` and `status`.
+- `upag.bills` (`lookup`, `create`, `list`, `retrieve`, `cancel`, `pay`) over `/bills`, and `upag.billPayments` (`list`, `retrieve`, `cancel`, `receipt`) over `/bill-payments`. `bills.pay(id, { expectedAmount }, { idempotencyKey })` requires the key.
+- `upag.subAccounts` (`create`, `list`, `retrieve`, `rollApiKey`) over `/sub-accounts`.
+- `upag.apps` (`create`, `list`, `retrieve`, `update`, `delete`, `install`, `uninstall`, `verifyScript`) over `/apps`, and `upag.apps.logs` (`list`, `retrieve`) over `/apps/:id/logs`.
+- `upag.checkoutSessions.listApps(id)` over `GET /checkout/sessions/:id/apps`.
+- `upag.customers.balance.retrieve(customerId)` and `upag.customers.balanceTransactions` (`create`, `list`, `retrieve`) over `/customers/:id/balance` and `/customers/:id/balance-transactions`.
+- `upag.subscriptions.proration(id, { items })` previews a plan change, and `applyDiscount`, `listDiscounts` and `deleteDiscount` manage coupons on `/subscriptions/:id/discounts`.
+- `Subscription` gains `maxCycles`, `currentCycle` and `discount`; `subscriptions.create` / `update` take `maxCycles`.
+- `Invoice` gains `billingReason`, `hostedUrl` and `adjustments` (customer balance applied when it opened).
+- `Charge` gains `refundedAmount` and `refunded`.
+- `TransferType` adds `bank_transfer` and `card_settlement`, `Transfer` gains `method` (`pix` or `ted`), and `TransactionSourceType` adds `bill_payment` and `bill_payment_reversal`.
 - Billing portal. `upag.billingPortal.configurations` (`create`, `retrieve`, `update`, `list`) over `/billing-portal/configurations` and `upag.billingPortal.sessions.create` over `/billing-portal/sessions`, which returns the portal `url` once. Secret key only, with the `billing_portal.read` / `billing_portal.write` permissions; the account needs the portal enabled.
 - `upag.portal` (`me`, `attachCard`, `updatePaymentMethod`, `previewSubscriptionUpdate`, `updateSubscription`) over `/portal`, the customer side of the portal. Build the client with the session token as `apiKey` and pass `baseURL` for the sandbox. `updateSubscription` takes `{ idempotencyKey }`.
 - `WebhookEvent` gains `portal.session.created`, and `WebhookDeliveryPayload` gains `source` (`{ type: 'portal', session }`), set on `subscription.updated` when the customer made the change in the portal.

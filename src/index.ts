@@ -1,7 +1,12 @@
 export { Upag } from './client';
 export * from './types';
 
-export { Customers, CustomerCards } from './resources/customers';
+export {
+  Customers,
+  CustomerCards,
+  CustomerBalance,
+  CustomerBalanceTransactions,
+} from './resources/customers';
 export { Products } from './resources/products';
 export { Prices } from './resources/prices';
 export { CheckoutSessions } from './resources/checkout-sessions';
@@ -24,6 +29,15 @@ export { Files } from './resources/files';
 export { Charges } from './resources/charges';
 export { ThreeDSecure } from './resources/three-d-secure';
 export { Me } from './resources/me';
+export { Balance } from './resources/balance';
+export { Transactions } from './resources/transactions';
+export { Receivables } from './resources/receivables';
+export { Simulate } from './resources/simulate';
+export { Disputes } from './resources/disputes';
+export { Bills } from './resources/bills';
+export { BillPayments } from './resources/bill-payments';
+export { SubAccounts } from './resources/sub-accounts';
+export { Apps, AppLogs } from './resources/apps';
 
 import { Upag } from './client';
 export default Upag;
